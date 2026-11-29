@@ -3,13 +3,13 @@
 import { redirect } from 'next/navigation';
 
 import { createSessionToken, requireAuth, setSessionCookieServer, SESSION_COOKIE } from '@/src/lib/auth';
-import { db } from '@/src/prisma/db';
+import { db, canUsePrisma } from '@/src/prisma/db';
 import { supabaseAdmin } from '@/src/lib/supabase/admin';
 import { verifyPassword } from '@/src/lib/password';
 import { loginSchema } from '@/src/lib/validators';
 
 async function findUserByEmail(email: string) {
-  // 1. Tenta consulta via Supabase REST (instantâneo via HTTPS)
+  // 1. Tenta consulta via Supabase REST (instantâneo via HTTPS no Cloudflare)
   try {
     const { data, error } = await supabaseAdmin
       .from('Utilizador')
@@ -35,12 +35,14 @@ async function findUserByEmail(email: string) {
     console.error('[Auth Login] Exceção ao consultar Supabase REST:', err);
   }
 
-  // 2. Consulta direta via Prisma ORM
-  try {
-    const user = await db.orm.public.Utilizador.where({ email }).first();
-    if (user) return user;
-  } catch (err) {
-    // Falha silenciosa
+  // 2. Consulta direta via Prisma ORM (apenas fora do Cloudflare Workers)
+  if (canUsePrisma()) {
+    try {
+      const user = await db.orm.public.Utilizador.where({ email }).first();
+      if (user) return user;
+    } catch {
+      // Falha silenciosa
+    }
   }
 
   return null;

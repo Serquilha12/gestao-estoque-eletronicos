@@ -3,15 +3,17 @@ import { NextResponse } from 'next/server';
 import { createSessionToken, SESSION_COOKIE } from '@/src/lib/auth';
 import { verifyPassword } from '@/src/lib/password';
 import { loginSchema } from '@/src/lib/validators';
-import { db } from '@/src/prisma/db';
+import { db, canUsePrisma } from '@/src/prisma/db';
 import { supabaseAdmin } from '@/src/lib/supabase/admin';
 
 async function findUser(email: string) {
-  try {
-    const user = await db.orm.public.Utilizador.where({ email }).first();
-    if (user) return user;
-  } catch {
-    // Falha silenciosa
+  if (canUsePrisma()) {
+    try {
+      const user = await db.orm.public.Utilizador.where({ email }).first();
+      if (user) return user;
+    } catch {
+      // Falha silenciosa
+    }
   }
 
   try {

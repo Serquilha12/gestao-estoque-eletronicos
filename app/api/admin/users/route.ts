@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { getCurrentUser } from '@/src/lib/auth';
 import { userCreateSchema, userUpdateSchema } from '@/src/lib/validators';
-import { db } from '@/src/prisma/db';
+import { db, canUsePrisma } from '@/src/prisma/db';
 import { supabaseAdmin } from '@/src/lib/supabase/admin';
 import { hashPassword } from '@/src/lib/password';
 
@@ -12,19 +12,22 @@ const MAX_ADMINS = 1;
 const MAX_ATENDENTES = 2;
 
 async function getAllUsers() {
-  try {
-    return await db.orm.public.Utilizador.select('id', 'nome', 'email', 'perfil', 'activo', 'criadoEm').orderBy((u) => u.nome.asc()).all();
-  } catch {
-    const { data } = await supabaseAdmin.from('Utilizador').select('id, nome, email, perfil, activo, criadoEm').order('nome', { ascending: true });
-    return (data ?? []).map((u) => ({
-      id: Number(u.id),
-      nome: String(u.nome),
-      email: String(u.email),
-      perfil: u.perfil as 'ADMINISTRADOR' | 'ATENDENTE',
-      activo: Boolean(u.activo),
-      criadoEm: String(u.criadoEm),
-    }));
+  if (canUsePrisma()) {
+    try {
+      return await db.orm.public.Utilizador.select('id', 'nome', 'email', 'perfil', 'activo', 'criadoEm').orderBy((u) => u.nome.asc()).all();
+    } catch {
+      // fallback to supabaseAdmin
+    }
   }
+  const { data } = await supabaseAdmin.from('Utilizador').select('id, nome, email, perfil, activo, criadoEm').order('nome', { ascending: true });
+  return (data ?? []).map((u) => ({
+    id: Number(u.id),
+    nome: String(u.nome),
+    email: String(u.email),
+    perfil: u.perfil as 'ADMINISTRADOR' | 'ATENDENTE',
+    activo: Boolean(u.activo),
+    criadoEm: String(u.criadoEm),
+  }));
 }
 
 export async function GET() {

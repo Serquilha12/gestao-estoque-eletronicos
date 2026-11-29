@@ -1,0 +1,20 @@
+{
+  "name": "TechStore MZ - Gestão de Eletrónicos, POS & Garantias",
+  "short_name": "TechStore MZ",
+  "description": "Sistema de Gestão de Estoque, Ponto de Venda com Scanner QR/Código de Barras, Garantias (IMEI/Série) e Modo Offline-First",
+  "start_url": "/app/vendas",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F5F7",
+  "theme_color": "#0F172A",
+  "categories": ["business", "productivity", "shopping"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

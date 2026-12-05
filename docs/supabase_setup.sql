@@ -216,10 +216,13 @@ DROP POLICY IF EXISTS "Acesso service_role ContagemCega" ON "ContagemCega";
 CREATE POLICY "Acesso service_role ContagemCega" ON "ContagemCega" FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- 12. DADOS INICIAIS (SEED) PARA LOJA DE ELETRÓNICOS
+-- Credenciais iniciais de acesso (altere as palavras-passe após o primeiro login):
+--   Administrador: admin@techstore.co.mz / Admin123!
+--   Atendente:     atendente@techstore.co.mz / Atendente123!
 INSERT INTO "Utilizador" ("nome", "email", "palavraPasse", "perfil", "activo")
 VALUES 
-  ('Administrador TechStore', 'admin@techstore.co.mz', '$2a$10$8g7fFvWj3d0O1eP8lqV2u.z9Gv3wM3uVq/5r6Y3j0jLg9oWzD4G', 'ADMINISTRADOR', true),
-  ('Operador Balcão', 'atendente@techstore.co.mz', '$2a$10$8g7fFvWj3d0O1eP8lqV2u.z9Gv3wM3uVq/5r6Y3j0jLg9oWzD4G', 'ATENDENTE', true)
+  ('Administrador TechStore', 'admin@techstore.co.mz', '$2b$10$oOKTCXC9DO/xfnipMF9l1uYYWJbppOkHOoqrhNIOUUCNyQv2vpMhq', 'ADMINISTRADOR', true),
+  ('Operador Balcão', 'atendente@techstore.co.mz', '$2b$10$XALzTycq6K4.QUuQ4q8LsOn30Ct6tsYVbQcDvdEFWvXebUDhuzc/K', 'ATENDENTE', true)
 ON CONFLICT ("email") DO NOTHING;
 
 INSERT INTO "Categoria" ("nome", "descricao")

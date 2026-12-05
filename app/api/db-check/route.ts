@@ -1,64 +1,91 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/src/prisma/db';
+import { db, canUsePrisma } from '@/src/prisma/db';
 import { supabaseAdmin } from '@/src/lib/supabase/admin';
 
+const DEFAULT_SUPABASE_URL = 'https://cdfhnmjcbohmiwpnebln.supabase.co';
+
 export async function GET() {
-  // 1. Tentar primeiro via Prisma ORM Contract
-  try {
-    const [utilizadores, categorias, produtos] = await Promise.all([
-      db.orm.public.Utilizador.select('id', 'nome', 'email', 'perfil').all(),
-      db.orm.public.Categoria.select('id', 'nome').all(),
-      db.orm.public.Produto.select('id', 'nome', 'categoriaId').all(),
-    ]);
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  const hasServiceRoleKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  let prismaWarning: string | undefined;
 
-    return NextResponse.json({
-      ok: true,
-      driver: 'prisma',
-      utilizadores: utilizadores.length,
-      categorias: categorias.length,
-      produtos: produtos.length,
-      sample: {
-        utilizadores: utilizadores.slice(0, 3),
-        categorias: categorias.slice(0, 3),
-        produtos: produtos.slice(0, 3),
-      },
-    });
-  } catch (prismaError) {
-    // 2. Fallback para Supabase REST (usado no Vercel quando conexão direta PG/Pooler falha)
+  // 1. Tentar via Prisma ORM Contract apenas quando habilitado (fora do Cloudflare Workers)
+  if (canUsePrisma()) {
     try {
-      const [uRes, cRes, pRes] = await Promise.all([
-        supabaseAdmin.from('Utilizador').select('id, nome, email, perfil'),
-        supabaseAdmin.from('Categoria').select('id, nome'),
-        supabaseAdmin.from('Produto').select('id, nome, categoriaId'),
+      const [utilizadores, categorias, produtos] = await Promise.all([
+        db.orm.public.Utilizador.select('id').all(),
+        db.orm.public.Categoria.select('id').all(),
+        db.orm.public.Produto.select('id').all(),
       ]);
-
-      const utilizadores = uRes.data ?? [];
-      const categorias = cRes.data ?? [];
-      const produtos = pRes.data ?? [];
 
       return NextResponse.json({
         ok: true,
-        driver: 'supabase-rest',
+        driver: 'prisma',
+        supabaseUrl,
+        hasServiceRoleKey,
         utilizadores: utilizadores.length,
         categorias: categorias.length,
         produtos: produtos.length,
-        sample: {
-          utilizadores: utilizadores.slice(0, 3),
-          categorias: categorias.slice(0, 3),
-          produtos: produtos.slice(0, 3),
-        },
-        prismaWarning: prismaError instanceof Error ? prismaError.message : String(prismaError),
       });
-    } catch (supabaseError) {
+    } catch (prismaError) {
+      prismaWarning = prismaError instanceof Error ? prismaError.message : String(prismaError);
+    }
+  }
+
+  // 2. Consulta direta via Supabase REST (instantâneo no Cloudflare Workers)
+  try {
+    const [uRes, cRes, pRes] = await Promise.all([
+      supabaseAdmin.from('Utilizador').select('id'),
+      supabaseAdmin.from('Categoria').select('id'),
+      supabaseAdmin.from('Produto').select('id'),
+    ]);
+
+    const firstError = uRes.error || cRes.error || pRes.error;
+    if (firstError) {
       return NextResponse.json(
         {
           ok: false,
-          error: 'Falha ao ligar à base de dados (Prisma e Supabase REST falharam).',
-          prismaError: prismaError instanceof Error ? prismaError.message : String(prismaError),
-          supabaseError: supabaseError instanceof Error ? supabaseError.message : String(supabaseError),
+          driver: 'supabase-rest',
+          supabaseUrl,
+          hasServiceRoleKey,
+          utilizadores: 0,
+          categorias: 0,
+          produtos: 0,
+          supabaseError: firstError.message || String(firstError),
+          ...(prismaWarning ? { prismaWarning } : {}),
         },
         { status: 500 }
       );
     }
+
+    const utilizadores = uRes.data ?? [];
+    const categorias = cRes.data ?? [];
+    const produtos = pRes.data ?? [];
+
+    return NextResponse.json({
+      ok: true,
+      driver: 'supabase-rest',
+      supabaseUrl,
+      hasServiceRoleKey,
+      utilizadores: utilizadores.length,
+      categorias: categorias.length,
+      produtos: produtos.length,
+      ...(prismaWarning ? { prismaWarning } : {}),
+    });
+  } catch (supabaseError) {
+    return NextResponse.json(
+      {
+        ok: false,
+        driver: 'supabase-rest',
+        supabaseUrl,
+        hasServiceRoleKey,
+        utilizadores: 0,
+        categorias: 0,
+        produtos: 0,
+        supabaseError: supabaseError instanceof Error ? supabaseError.message : String(supabaseError),
+        ...(prismaWarning ? { prismaWarning } : {}),
+      },
+      { status: 500 }
+    );
   }
 }
